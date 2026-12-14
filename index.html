@@ -59,6 +59,7 @@ input[type=number]{width:82px}
 .link:hover{background:#e6f6ef}
 #info,#notice{padding:0 var(--pad) 16px}
 #notice{padding-top:16px}
+#downloadSummary{flex-basis:100%;font-size:14px}
 #preview,#summary{overflow:auto;max-height:360px}
 table{border-collapse:separate;border-spacing:0;width:100%;font-size:14px;font-variant-numeric:tabular-nums}
 td,th{border-bottom:1px solid #e5ede9;padding:10px 16px;white-space:pre;max-width:340px;overflow:hidden;text-overflow:ellipsis}
@@ -125,8 +126,9 @@ details button{justify-self:start;text-align:left;max-width:100%;overflow-wrap:a
   <p id="notice" data-t="Original row numbers shown. Unselected sheets are included in the export.|预览行号对应原文件，未选工作表也会随文件导出。"></p>
  </div>
  <footer class="row">
+  <p id="downloadSummary" hidden aria-live="polite"></p>
   <button id="clean" disabled></button>
-  <button id="download" disabled data-t="Download cleaned Excel|下载清洗后的 Excel"></button>
+  <button id="download" disabled data-t="Download all sheets (-cleaned.xlsx)|下载全部工作表 (-cleaned.xlsx)"></button>
  </footer>
 </section>
 <p id="disclosure" data-t="Downloads a separate -cleaned.xlsx copy with original formatting and formulas. Check formula references after empty rows are deleted.|另存为 -cleaned.xlsx 副本，保留原格式和公式。删除空行后请核对公式引用。"></p>
@@ -542,6 +544,9 @@ function preview(s) {
 function warnings() {
   const panel=$('warnings'), list=$('issues');
   panel.hidden=!done;
+  const note=$('downloadSummary');
+  note.hidden=!done;
+  note.textContent='';
   list.replaceChildren();
   if (!done) return;
   const groups=[[],[],[],[],[],[]];
@@ -562,6 +567,17 @@ function warnings() {
     for (const address of r?.formulaErrors||[]) groups[5].push([s,address+' · #DIV/0!']);
   }
   const names=['Year mismatch|年份不一致','Duplicate dates|重复日期','Cleared #DIV/0!|已清除 #DIV/0!','Empty rows removed|已删除空行','Unclear or invalid dates kept|保留的歧义或无效日期','Formula errors kept for review|公式除零错误已保留，请核对'];
+  const cleaned=sheets.filter(s=>s.result).length;
+  const divErrors=groups[2].length+groups[5].length;
+  const warningCount=groups[0].length+groups[1].length+divErrors+totals[4];
+  const types=[];
+  if (groups[0].length) types.push(t(names[0]));
+  if (groups[1].length) types.push(t(names[1]));
+  if (divErrors) types.push('#DIV/0!');
+  if (totals[4]) types.push(t('Unclear or invalid dates|歧义或无效日期'));
+  note.textContent=chinese
+    ? `共清洗 ${cleaned} 张表，删除空行 ${totals[3]} 行，警告 ${warningCount} 项`+(types.length?'（'+types.join(' / ')+'）':'')
+    : `${cleaned} sheet${cleaned===1?'':'s'} cleaned · ${totals[3]} empty row${totals[3]===1?'':'s'} removed · ${warningCount} warning${warningCount===1?'':'s'}`+(types.length?' ('+types.join(' / ')+')':'');
   groups.forEach((items,i)=>{
     if (!items.length) return;
     const group=add(list,'details');
