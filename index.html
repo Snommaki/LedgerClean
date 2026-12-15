@@ -60,6 +60,7 @@ input[type=number]{width:82px}
 #info,#notice{padding:0 var(--pad) 16px}
 #notice{padding-top:16px}
 #downloadSummary{flex-basis:100%;font-size:14px}
+#downloadDefinition{flex-basis:100%;font-size:13px}
 #preview,#summary{overflow:auto;max-height:360px}
 table{border-collapse:separate;border-spacing:0;width:100%;font-size:14px;font-variant-numeric:tabular-nums}
 td,th{border-bottom:1px solid #e5ede9;padding:10px 16px;white-space:pre;max-width:340px;overflow:hidden;text-overflow:ellipsis}
@@ -127,6 +128,7 @@ details button{justify-self:start;text-align:left;max-width:100%;overflow-wrap:a
  </div>
  <footer class="row">
   <p id="downloadSummary" hidden aria-live="polite"></p>
+  <small id="downloadDefinition" hidden data-t="Warnings = issues kept as-is for you to review; removed empty rows are counted separately.|警告 = 保留原样、需你确认的问题；删除的空行单独计数。"></small>
   <button id="clean" disabled></button>
   <button id="download" disabled data-t="Download all sheets (-cleaned.xlsx)|下载全部工作表 (-cleaned.xlsx)"></button>
  </footer>
@@ -546,6 +548,7 @@ function warnings() {
   panel.hidden=!done;
   const note=$('downloadSummary');
   note.hidden=!done;
+  $('downloadDefinition').hidden=!done;
   note.textContent='';
   list.replaceChildren();
   if (!done) return;
@@ -570,14 +573,15 @@ function warnings() {
   const cleaned=sheets.filter(s=>s.result).length;
   const divErrors=groups[2].length+groups[5].length;
   const warningCount=groups[0].length+groups[1].length+divErrors+totals[4];
-  const types=[];
-  if (groups[0].length) types.push(t(names[0]));
-  if (groups[1].length) types.push(t(names[1]));
-  if (divErrors) types.push('#DIV/0!');
-  if (totals[4]) types.push(t('Unclear or invalid dates|歧义或无效日期'));
+  // Empty rows are removed in place, so they are reported separately and never counted as warnings.
+  const breakdown=chinese
+    ? [[groups[0].length,'处年份不一致'],[groups[1].length,'处重复日期'],[divErrors,'处公式错误'],[totals[4],'处歧义日期']]
+        .filter(([n])=>n).map(([n,label])=>n+' '+label)
+    : [[groups[0].length,'year mismatch','year mismatches'],[groups[1].length,'duplicate date','duplicate dates'],[divErrors,'formula error','formula errors'],[totals[4],'unclear date','unclear dates']]
+        .filter(([n])=>n).map(([n,one,many])=>n+' '+(n===1?one:many));
   note.textContent=chinese
-    ? `共清洗 ${cleaned} 张表，删除空行 ${totals[3]} 行，警告 ${warningCount} 项`+(types.length?'（'+types.join(' / ')+'）':'')
-    : `${cleaned} sheet${cleaned===1?'':'s'} cleaned · ${totals[3]} empty row${totals[3]===1?'':'s'} removed · ${warningCount} warning${warningCount===1?'':'s'}`+(types.length?' ('+types.join(' / ')+')':'');
+    ? `已清洗 ${cleaned} 张表 · 删除 ${totals[3]} 个空行 · ${warningCount} 条警告`+(breakdown.length?'（'+breakdown.join(' + ')+'）':'')
+    : `${cleaned} sheet${cleaned===1?'':'s'} cleaned · ${totals[3]} empty row${totals[3]===1?'':'s'} removed · ${warningCount} warning${warningCount===1?'':'s'}`+(breakdown.length?' ('+breakdown.join(' + ')+')':'');
   groups.forEach((items,i)=>{
     if (!items.length) return;
     const group=add(list,'details');
